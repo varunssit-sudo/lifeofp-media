@@ -2,7 +2,7 @@
 """Life of P Worksheets build tool.
 
   python3 tools/build.py sync     add any video in tools/videos.txt that has no topic yet
-  python3 tools/build.py check    validate every worksheet file and rebuild data/index.json
+  python3 tools/build.py check    validate every worksheet file, rebuild data/index.json and the search pages (tools/pages.py)
 
 The worksheet agent runs `check` before every commit; a failing check means do not push.
 """
@@ -188,11 +188,13 @@ def check():
     index.sort(key=lambda x: (x['topic'], x['number']))
     (DATA / 'index.json').write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')) + '\n')
     stamp_assets()
+    import pages
+    n_pages = pages.build(topics, index)
     counts = {}
     for x in index:
         counts[x['topic']] = counts.get(x['topic'], 0) + 1
     done = sum(1 for t in topics if counts.get(t['id'], 0) >= t['target'])
-    print(f'OK: {len(index)} worksheets across {len(counts)} topics; {done} of {len(topics)} topics complete')
+    print(f'OK: {len(index)} worksheets across {len(counts)} topics; {done} of {len(topics)} topics complete; {n_pages} search pages in sitemap.xml')
 
 
 if __name__ == '__main__':

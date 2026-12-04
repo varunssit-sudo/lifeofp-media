@@ -8,6 +8,7 @@ The site is plain HTML, CSS and JavaScript, served by GitHub Pages. It has no bu
 - `data/worksheets/<topic-id>.json`: the worksheets for that topic.
 - `data/index.json`: the list of all worksheets, rebuilt by `python3 tools/build.py check`.
 - `tools/build.py`: adds topics for new videos (`sync`) and validates every worksheet (`check`).
+- `class-2/<topic>/`, `class-2/<subject>/`, `sitemap.xml`, `robots.txt`: pages for Google, one per topic and subject (for example `/class-2/synonyms/`), made by `tools/pages.py` every time `check` runs. Do not edit them by hand.
 - `AGENT.md`: the playbook the nightly worksheet agent follows, including the worksheet format.
 
 Printing uses the browser's print dialog. Each worksheet is one A4 page, and the answer key prints as an extra page when it is switched on. The site has no download button.

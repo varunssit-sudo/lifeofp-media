@@ -20,6 +20,21 @@
   const PEN_ICON = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
   const state = { topics: [], index: [], full: {}, subject: 'All', level: 'All', q: '', withKey: false, previewIds: [] };
   const app = document.getElementById('app');
+  /* Search pages: /class-2/<topic>/ and /class-2/<subject>/ are index.html with <base href="/"> and
+     <body data-topic> or <body data-subject>, built by tools/pages.py so Google can list every topic. */
+  const PAGE_TOPIC = document.body.dataset.topic || '';
+  const PAGE_SUBJECT = document.body.dataset.subject || '';
+  const PAGE_TITLE = document.title;
+  const topicHref = (id) => `class-2/${encodeURIComponent(id)}/`;
+  const subjectHref = (s) => (s === 'All' ? './' : `class-2/${s.toLowerCase()}/`);
+  const hasPage = (s) => s === 'All' || state.topics.some((t) => t.subject === s);
+  /* A pin or shared link such as /?sheet=fractions-03 moves to that topic's own page at once */
+  (function () {
+    if (PAGE_TOPIC) return;
+    let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    const id = q.get('sheet');
+    if (id && /^[a-z0-9-]+-\d+$/.test(id)) location.replace(topicHref(id.replace(/-\d+$/, '')) + location.search);
+  })();
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = {
@@ -213,7 +228,7 @@
       <span class="chip">${esc(t.subject)}</span>
       <div><h2>${esc(t.name)}</h2><p>${esc(t.blurb)}</p></div>
       <div class="progress"><div class="progress-row"><span><b>${n}</b> of ${t.target} worksheets</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>
-      <div class="actions"><a class="btn btn-main" href="#${esc(t.id)}" aria-label="Open ${esc(t.name)} worksheets">Worksheets</a>${videoBtn(t)}</div>
+      <div class="actions"><a class="btn btn-main" href="${topicHref(t.id)}" aria-label="Open ${esc(t.name)} worksheets">Worksheets</a>${videoBtn(t)}</div>
     </article>`;
   }
 
@@ -245,7 +260,7 @@
 
     app.innerHTML = `
       <section class="hero">
-        <div><h1>Practice sheets for every <span>Life of P</span> video</h1>
+        <div><h1>${state.subject !== 'All' ? `Class 2 <span>${esc(state.subject)}</span> worksheets` : 'Practice sheets for every <span>Life of P</span> video'}</h1>
         <p>Standard 2 (ICSE) worksheets. Pick a subject, open a topic, print a sheet or do it online. Every topic has its own video on the <a href="${CHANNEL}" target="_blank" rel="noopener">Life of P YouTube channel</a>, and each topic grows to 15 worksheets with fresh real-life scenarios.</p></div>
         <div class="stats">
           <div class="stat"><b style="color:var(--maths)">${state.topics.length}</b><span>topics</span></div>
@@ -261,8 +276,10 @@
           : `<p class="empty">No topic matches “${esc(state.q)}”. Try a shorter word, like “tense” or “table”.</p>`)}</section>
       </div>`;
     app.querySelectorAll('[data-subject]').forEach((b) => b.addEventListener('click', () => {
-      const h = b.dataset.subject === 'All' ? '' : b.dataset.subject.toLowerCase();
-      if (location.hash.replace(/^#/, '') === h) { state.subject = b.dataset.subject; render(); } else { location.hash = h; }
+      const sub = b.dataset.subject;
+      if (hasPage(sub) && !state.q) { location.href = subjectHref(sub); return; } // each subject has its own page
+      const h = sub === 'All' ? '' : sub.toLowerCase();
+      if (location.hash.replace(/^#/, '') === h) { state.subject = sub; render(); } else { location.hash = h; }
     }));
     bindSheetButtons();
   }
@@ -274,7 +291,7 @@
     const pending = state.level === 'All' && !state.q ? Array.from({ length: pendingCount }, (_, i) => `<div class="pending"><span class="meta">Sheet ${all.length + i + 1}</span><b>Coming soon</b><span>A new sheet is being made for this topic.</span></div>`).join('') : '';
     const thumb = t.videoId ? `<img src="https://i.ytimg.com/vi/${esc(t.videoId)}/hqdefault.jpg" alt="" loading="lazy">` : `<b>${esc(t.name)}</b>`;
     app.innerHTML = `
-      <nav class="crumbs" aria-label="Breadcrumb"><a href="#">All subjects</a><span aria-hidden="true">/</span><a href="#${esc(t.subject.toLowerCase())}">${esc(t.subject)}</a><span aria-hidden="true">/</span><b>${esc(t.name)}</b></nav>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="./">All subjects</a><span aria-hidden="true">/</span><a href="${subjectHref(t.subject)}">${esc(t.subject)}</a><span aria-hidden="true">/</span><b>${esc(t.name)}</b></nav>
       <section class="topic-head s-${t.subject}">
         <div class="topic-text">
           <span class="chip">${esc(t.subject)}</span>
@@ -525,7 +542,7 @@
       if (!rows.length) return '';
       return `<section class="pg-subject s-${subj}"><h2><span class="chip">${subj}</span> ${rows.length} topic${rows.length === 1 ? '' : 's'} started</h2>
         <div class="pg-rows">${rows.map((x) => `<article class="pg-row">
-          <div class="pg-name"><a href="#${esc(x.t.id)}">${esc(x.t.name)}</a><small>${x.rows.length} of ${x.avail} sheets done · last tried ${fmtDate(x.last)}</small></div>
+          <div class="pg-name"><a href="${topicHref(x.t.id)}">${esc(x.t.name)}</a><small>${x.rows.length} of ${x.avail} sheets done · last tried ${fmtDate(x.last)}</small></div>
           <div class="pg-score"><b>${x.avg}%</b>${bar(x.avg)}</div>
           <div class="pg-sheets">${x.rows.sort((a, b) => a.meta.number - b.meta.number).map((r) => `<a class="pg-chip ${pctOf(r.s.best) >= 80 ? 'good' : pctOf(r.s.best) >= 50 ? 'ok' : 'low'}" href="#do/${esc(r.meta.id)}" title="${esc(r.meta.title)}">S${r.meta.number} · ${r.s.best.r}/${r.s.best.t}</a>`).join('')}</div>
           <div class="pg-next">${x.next ? `<a class="btn btn-main" href="#do/${esc(x.next.id)}">Next: Sheet ${x.next.number}</a>` : '<span class="pg-done">All sheets done</span>'}</div>
@@ -707,7 +724,7 @@
     const pos = sib.findIndex((x) => x.id === id);
     const next = sib[pos + 1];
     app.innerHTML = `
-      <nav class="crumbs" aria-label="Breadcrumb"><a href="#">All subjects</a><span aria-hidden="true">/</span><a href="#${esc(t.subject.toLowerCase())}">${esc(t.subject)}</a><span aria-hidden="true">/</span><a href="#${esc(t.id)}">${esc(t.name)}</a><span aria-hidden="true">/</span><b>Sheet ${ws.number}</b></nav>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="./">All subjects</a><span aria-hidden="true">/</span><a href="${subjectHref(t.subject)}">${esc(t.subject)}</a><span aria-hidden="true">/</span><a href="${topicHref(t.id)}">${esc(t.name)}</a><span aria-hidden="true">/</span><b>Sheet ${ws.number}</b></nav>
       <section class="online s-${t.subject}">
         <header class="ol-head">
           <div class="ws-tag">${esc(t.subject)} · ${esc(t.name)} · Sheet ${ws.number} · ${esc(ws.level)}</div>
@@ -727,7 +744,7 @@
         </form>
         <div class="ol-after" id="ol-after" hidden>
           <button type="button" class="btn btn-ghost ol-again">Try again</button>
-          <a class="btn btn-soft" href="#${esc(t.id)}">Back to ${esc(t.name)}</a>
+          <a class="btn btn-soft" href="${topicHref(t.id)}">Back to ${esc(t.name)}</a>
           ${next ? `<a class="btn btn-main" href="#do/${esc(next.id)}">Next sheet: ${esc(next.title)}</a>` : ''}
           <button type="button" class="btn btn-print" data-print="${esc(ws.id)}">${PRINT_ICON}Print it</button>
           <button type="button" class="btn btn-soft btn-share" data-share="${esc(ws.id)}">${SHARE_ICON}Share it</button>
@@ -896,7 +913,7 @@
     const s = state.index.find((x) => x.id === id);
     if (!s) return null;
     const t = topicById(s.topic) || {};
-    const url = SITE_ROOT + '?sheet=' + encodeURIComponent(id) + '&ref=share';
+    const url = SITE_ROOT + topicHref(s.topic) + '?sheet=' + encodeURIComponent(id) + '&ref=share';
     const title = `${s.title} · ${t.name || ''} worksheet`;
     const text = `Free Grade 2 ${t.subject || ''} worksheet: "${s.title}" (${t.name || ''}). Print it or do it online, with a video lesson:`;
     return { url, title, text };
@@ -950,10 +967,10 @@
     e.preventDefault();
     shareSheet(b.dataset.share === '__preview' ? state.previewIds[0] : b.dataset.share);
   });
-  const SITE_ROOT = new URL('./', location.href.split('#')[0].split('?')[0]).href;
+  const SITE_ROOT = new URL('./', document.baseURI).href; // the site's home, also from /class-2/... pages
 
   /* ---------- install as an app ---------- */
-  const SITE = new URL('./', location.href.split('#')[0].split('?')[0]).href; // whatever address the site is served from
+  const SITE = new URL('./', document.baseURI).href; // whatever address the site is served from
   let installPrompt = null;
   const isApp = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || document.referrer.startsWith('android-app://');
   const ua = navigator.userAgent;
@@ -1041,15 +1058,15 @@
   }
 
   function render() {
-    const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+    const h = decodeURIComponent(location.hash.replace(/^#/, '')) || PAGE_TOPIC;
     if (h.startsWith('do/')) { renderOnline(h.slice(3)); return; }
     if (h === 'progress') { renderProgress(); return; }
     if (h === 'install') { renderInstall(); return; }
     if (h === 'request' || h.startsWith('request?')) { renderRequest(); return; }
     const t = topicById(h);
-    if (!t) state.subject = SUBJECTS.find((s) => s.toLowerCase() === h.toLowerCase()) || 'All'; // #maths, #english, #science
-
-    document.title = t ? `${t.name} · Life of P Worksheets` : 'Life of P Worksheets';
+    if (!t) state.subject = SUBJECTS.find((s) => s.toLowerCase() === (h || PAGE_SUBJECT).toLowerCase()) || 'All'; // #maths, #english, #science
+    const own = t ? t.id === PAGE_TOPIC : !h; // this page's own topic or subject: keep its search title
+    document.title = own ? PAGE_TITLE : t ? `${t.name} · Life of P Worksheets` : 'Life of P Worksheets';
     t ? renderTopic(t) : renderHome();
   }
 
@@ -1071,7 +1088,7 @@
     let ref = null;
     try { ref = new URLSearchParams(location.search).get('ref'); } catch (e) { ref = null; }
     // keep ?ref= so the visitor counter still sees where the visit came from (it may count after this runs)
-    history.replaceState(null, '', location.pathname + (ref ? '?ref=' + encodeURIComponent(ref) : '') + '#' + s.topic);
+    history.replaceState(null, '', location.pathname + (ref ? '?ref=' + encodeURIComponent(ref) : '') + (s.topic === PAGE_TOPIC ? '' : '#' + s.topic));
     render();
     openPreview([s.id], `Sheet ${s.number} · ${s.title}`).catch(() => { /* topic page is still shown */ });
     return true;

@@ -468,3 +468,9 @@ table.rep th { background: #F6F3FF; }
 .views { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; color: #9aa0ad; letter-spacing: .01em; }
 .views[hidden] { display: none; }
 @media print { .views { display: none !important; } }
+
+/* Plain-text pages for search engines (tools/pages.py). The app replaces this as soon as it loads. */
+.seo { padding-block: 20px 32px; line-height: 1.55; }
+.seo h1 { margin: 16px 0 8px; }
+.seo h2 { margin: 24px 0 8px; font-size: 20px; }
+.seo ol, .seo ul { padding-left: 22px; }

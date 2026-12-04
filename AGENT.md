@@ -27,7 +27,7 @@ This is the job the nightly worksheet agent runs on this repository. It keeps th
    - **Never copy** questions, wording or images. Every question you write must be your own.
 5. **Fill the topic's `about`** in `data/topics.json` if it is empty. Write one or two plain sentences a parent would understand, saying what the child learns.
 6. **Write the worksheets** into `data/worksheets/<topic-id>.json`. Add to the file if it exists; never rewrite sheets that are already there. Follow the rules below.
-7. **Check:** run `python3 tools/build.py check`.
+7. **Check:** run `python3 tools/build.py check`. This also rebuilds the Google pages in `class-2/` and `sitemap.xml`; commit them with the worksheets.
    - Fix every problem it reports and run it again until it prints `OK`.
    - It also rebuilds `data/index.json`. Never edit that file by hand.
 8. **Commit and push** to `main`, with a message like `Worksheets: Fractions 1–15, Adjectives 6–15`. The site updates itself a minute later.
