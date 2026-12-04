@@ -232,12 +232,34 @@
     </article>`;
   }
 
-  function sheetCard(s) {
+  const EYE_ICON = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const LEVEL_DOTS = { Starter: 1, Practice: 2, Challenge: 3 };
+  // level as 1-3 dots on the picture (Starter, Practice, Challenge); screen readers hear the word
+  const levelDots = (level) => {
+    const n = LEVEL_DOTS[level] || 0;
+    if (!n) return '';
+    return `<span class="lvl-dots" role="img" aria-label="Level: ${esc(level)}" title="${esc(level)}">${[1, 2, 3].map((i) => `<i${i > n ? ' class="off"' : ''}></i>`).join('')}</span>`;
+  };
+
+  // showTopic: search results mix topics, so they keep the topic name under the title
+  function sheetCard(s, showTopic) {
     const t = topicById(s.topic) || {};
+    const done = (() => { const sc = kidScores()[s.id]; return sc ? `<span class="done-badge ${pctOf(sc.best) >= 80 ? 'good' : pctOf(sc.best) >= 50 ? 'ok' : 'low'}">Done · best ${sc.best.r}/${sc.best.t}</span>` : ''; })();
     return `<article class="card sheet-card s-${t.subject || 'All'}">
-      <button type="button" class="thumb" data-preview="${esc(s.id)}" data-thumb="${esc(s.id)}" aria-label="Preview sheet ${s.number}, ${esc(s.title)}"><span class="thumb-lines" aria-hidden="true"><i></i><i style="width:70%"></i><i style="width:88%"></i><i style="width:60%"></i><i style="width:82%"></i></span></button>
-      <div><div class="meta"><span>Sheet ${s.number}</span><span>${esc(s.level)}</span></div>${(() => { const sc = kidScores()[s.id]; return sc ? `<span class="done-badge ${pctOf(sc.best) >= 80 ? 'good' : pctOf(sc.best) >= 50 ? 'ok' : 'low'}">Done · best ${sc.best.r}/${sc.best.t}</span>` : ''; })()}<h3>${esc(s.title)}</h3><p>${esc(t.name)} · 1 page</p><span class="views" data-views="${esc(s.id)}" hidden></span></div>
-      <div class="actions sheet-actions"><a class="btn btn-main btn-online" href="#do/${esc(s.id)}" aria-label="Do sheet ${s.number}, ${esc(s.title)}, online">${PEN_ICON}Do it online</a><button type="button" class="btn btn-soft" data-preview="${esc(s.id)}">Preview</button><button type="button" class="btn btn-print" data-print="${esc(s.id)}" aria-label="Print sheet ${s.number}, ${esc(s.title)}">${PRINT_ICON}Print</button><button type="button" class="btn btn-soft btn-share" data-share="${esc(s.id)}" aria-label="Share sheet ${s.number}, ${esc(s.title)}">${SHARE_ICON}Share</button></div>
+      <div class="thumb-wrap">
+        <button type="button" class="thumb" data-preview="${esc(s.id)}" data-thumb="${esc(s.id)}" aria-label="Preview ${esc(s.title)}"><span class="thumb-lines" aria-hidden="true"><i></i><i style="width:70%"></i><i style="width:88%"></i><i style="width:60%"></i><i style="width:82%"></i></span></button>
+        ${levelDots(s.level)}
+        <span class="views-chip" data-views="${esc(s.id)}" data-views-style="chip" hidden></span>
+      </div>
+      <div>${done}<h3>${esc(s.title)}</h3>${showTopic === true ? `<p class="sheet-topic">${esc(t.name)}</p>` : ''}</div>
+      <div class="sheet-actions">
+        <a class="btn btn-main btn-online" href="#do/${esc(s.id)}" aria-label="Do ${esc(s.title)} online">${PEN_ICON}Do it online</a>
+        <div class="sheet-trio">
+          <button type="button" class="btn btn-soft" data-preview="${esc(s.id)}" aria-label="Preview ${esc(s.title)}">${EYE_ICON}<span>Preview</span></button>
+          <button type="button" class="btn btn-print" data-print="${esc(s.id)}" aria-label="Print ${esc(s.title)}">${PRINT_ICON}<span>Print</span></button>
+          <button type="button" class="btn btn-soft btn-share" data-share="${esc(s.id)}" aria-label="Share ${esc(s.title)}">${SHARE_ICON}<span>Share</span></button>
+        </div>
+      </div>
     </article>`;
   }
 
@@ -269,7 +291,7 @@
         </div>
       </section>
       <nav class="tabs" aria-label="Subjects">${SUBJECTS.map((s) => `<button type="button" class="tab s-${s}" data-subject="${s}" aria-pressed="${state.subject === s}">${s} <span class="n">${counts[s] || 0}</span></button>`).join('')}</nav>
-      ${sheetHits.length ? `<section class="hits"><h2>Worksheets matching “${esc(state.q)}”</h2><div class="sheets">${sheetHits.map(sheetCard).join('')}</div></section>` : ''}
+      ${sheetHits.length ? `<section class="hits"><h2>Worksheets matching “${esc(state.q)}”</h2><div class="sheets">${sheetHits.map((x) => sheetCard(x, true)).join('')}</div></section>` : ''}
       <div class="layout">
         <section class="grid" aria-label="Topics">${topics.map(topicCard).join('') || (!state.q && state.subject !== 'All' && !counts[state.subject]
           ? `<div class="soon s-${state.subject}"><span class="chip">${esc(state.subject)}</span><h2>${esc(state.subject)} worksheets are coming soon</h2><p>We are getting the first ${esc(state.subject)} topics ready for Standard 2. Tell us what your child is learning, and add a photo of the textbook or notebook page if you can, so the first sheets match the class.</p><a class="btn btn-main" href="#request?subject=${esc(state.subject)}">Ask for ${esc(state.subject)} worksheets</a></div>`
@@ -313,7 +335,7 @@
         <div class="sheets-head"><h2>Worksheets</h2>
           <div class="levels" role="group" aria-label="Level">${LEVELS.map((l) => `<button type="button" class="tab s-${t.subject}" data-level="${l}" aria-pressed="${state.level === l}">${l}</button>`).join('')}</div>
         </div>
-        <div class="sheets">${list.map(sheetCard).join('')}${pending}</div>
+        <div class="sheets">${list.map((x) => sheetCard(x)).join('')}${pending}</div>
         ${!list.length && !pending ? '<p class="empty">No worksheets at this level yet.</p>' : ''}
       </section>
       <p class="ask-more">Need something else for ${esc(t.name)}? <a href="#request?topic=${esc(t.id)}">Ask for more worksheets or a video</a></p>`;
@@ -900,7 +922,11 @@
     (root || document).querySelectorAll('[data-views]').forEach(async (el) => {
       const n = await viewCount(el.dataset.views);
       if (!el.isConnected) return;
-      if (n > 0) { el.textContent = `${n.toLocaleString()} ${n === 1 ? 'view' : 'views'}`; el.hidden = false; }
+      if (n <= 0) return;
+      const words = `${n.toLocaleString()} ${n === 1 ? 'view' : 'views'}`;
+      if (el.dataset.viewsStyle === 'chip') { el.innerHTML = `${EYE_ICON}<span>${n.toLocaleString()}</span>`; el.setAttribute('aria-label', words); el.title = words; }
+      else el.textContent = words;
+      el.hidden = false;
     });
   }
 
