@@ -463,3 +463,8 @@ table.rep th { background: #F6F3FF; }
 .share-copy input { flex: 1; min-width: 0; font: inherit; padding: 8px 10px; border: 2px solid #ddd; border-radius: 12px; }
 @media (min-width: 700px) { .share-pop { align-items: center; } }
 @media print { .share-pop, .btn-share { display: none !important; } }
+
+/* Worksheet views: small and quiet */
+.views { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; color: #9aa0ad; letter-spacing: .01em; }
+.views[hidden] { display: none; }
+@media print { .views { display: none !important; } }

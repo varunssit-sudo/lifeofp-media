@@ -158,6 +158,7 @@
 
   /* ---------- printing ---------- */
   async function printSheets(ids, withKey) {
+    ids.forEach(countView);
     const sheets = await loadSheets(ids);
     $('print-area').innerHTML = pagesFor(sheets, withKey);
     const log = JSON.parse(store.get('lop-printed') || '[]');
@@ -174,6 +175,7 @@
     $('preview-title').textContent = title;
     $('preview-key').checked = state.withKey;
     $('preview-share').hidden = ids.length !== 1; // a share link opens one sheet
+    if (ids.length === 1) countView(ids[0]);
     $('preview').hidden = false;
     document.body.style.overflow = 'hidden';
     // so the phone's Back button closes the preview instead of leaving the page
@@ -219,7 +221,7 @@
     const t = topicById(s.topic) || {};
     return `<article class="card sheet-card s-${t.subject || 'All'}">
       <button type="button" class="thumb" data-preview="${esc(s.id)}" data-thumb="${esc(s.id)}" aria-label="Preview sheet ${s.number}, ${esc(s.title)}"><span class="thumb-lines" aria-hidden="true"><i></i><i style="width:70%"></i><i style="width:88%"></i><i style="width:60%"></i><i style="width:82%"></i></span></button>
-      <div><div class="meta"><span>Sheet ${s.number}</span><span>${esc(s.level)}</span></div>${(() => { const sc = kidScores()[s.id]; return sc ? `<span class="done-badge ${pctOf(sc.best) >= 80 ? 'good' : pctOf(sc.best) >= 50 ? 'ok' : 'low'}">Done · best ${sc.best.r}/${sc.best.t}</span>` : ''; })()}<h3>${esc(s.title)}</h3><p>${esc(t.name)} · 1 page</p></div>
+      <div><div class="meta"><span>Sheet ${s.number}</span><span>${esc(s.level)}</span></div>${(() => { const sc = kidScores()[s.id]; return sc ? `<span class="done-badge ${pctOf(sc.best) >= 80 ? 'good' : pctOf(sc.best) >= 50 ? 'ok' : 'low'}">Done · best ${sc.best.r}/${sc.best.t}</span>` : ''; })()}<h3>${esc(s.title)}</h3><p>${esc(t.name)} · 1 page</p><span class="views" data-views="${esc(s.id)}" hidden></span></div>
       <div class="actions sheet-actions"><a class="btn btn-main btn-online" href="#do/${esc(s.id)}" aria-label="Do sheet ${s.number}, ${esc(s.title)}, online">${PEN_ICON}Do it online</a><button type="button" class="btn btn-soft" data-preview="${esc(s.id)}">Preview</button><button type="button" class="btn btn-print" data-print="${esc(s.id)}" aria-label="Print sheet ${s.number}, ${esc(s.title)}">${PRINT_ICON}Print</button><button type="button" class="btn btn-soft btn-share" data-share="${esc(s.id)}" aria-label="Share sheet ${s.number}, ${esc(s.title)}">${SHARE_ICON}Share</button></div>
     </article>`;
   }
@@ -698,6 +700,7 @@
     app.innerHTML = '<p class="empty">Loading the worksheet…</p>';
     const ws = (await loadSheets([id]))[0];
     if (!ws || location.hash !== '#do/' + id) return;
+    countView(id);
     const key = onlineKey(ws);
     const nAuto = key.filter((x) => x.kind !== 'open').length;
     const sib = listFor(t.id);
@@ -710,6 +713,7 @@
           <div class="ws-tag">${esc(t.subject)} · ${esc(t.name)} · Sheet ${ws.number} · ${esc(ws.level)}</div>
           <h1${langAttr(t.subject)}>${esc(ws.title)}</h1>
           <p class="ws-intro"${langAttr(t.subject)}>${esc(ws.intro)}</p>
+          <span class="views" data-views="${esc(ws.id)}" hidden></span>
           <div class="ol-share"><button type="button" class="btn btn-soft btn-share" data-share="${esc(ws.id)}">${SHARE_ICON}Share this worksheet</button></div>
           <div class="ol-name" id="ol-who"></div>
         </header>
@@ -730,6 +734,7 @@
         </div>
       </section>`;
 
+    fillViews(app);
     let saved = {};
     try { saved = JSON.parse(store.get(saveKey(id)) || '{}'); } catch (e) { saved = {}; }
     if (saved.answers) writeAnswers(saved.answers);
@@ -833,11 +838,53 @@
 
   function bindSheetButtons() {
     fillThumbs().catch(() => { /* keep the placeholder lines */ });
+    fillViews(app);
     app.querySelectorAll('[data-preview]').forEach((b) => b.addEventListener('click', () => {
       const s = state.index.find((x) => x.id === b.dataset.preview);
       openPreview([s.id], `Sheet ${s.number} · ${s.title}`);
     }));
     app.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => printSheets([b.dataset.print], state.withKey)));
+  }
+
+  /* ---------- worksheet views ----------
+     Each worksheet opened (preview, do it online, print, or a shared link) is counted once per visit by
+     GoatCounter under /sheet/<id>. The card shows that count in small grey text, read from GoatCounter's
+     public counter (needs "allow using the visitor counter" in GoatCounter's settings). If the count can't
+     be read, nothing is shown. */
+  const GC = 'https://lifeofp-worksheets.goatcounter.com';
+  function countView(id) {
+    if (!id) return;
+    const k = 'lop-seen-' + id;
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) { /* count anyway */ }
+    let tries = 0;
+    (function go() {
+      if (window.goatcounter && window.goatcounter.count) {
+        try { window.goatcounter.count({ path: '/sheet/' + id, title: 'Worksheet: ' + id }); } catch (e) { /* optional */ }
+      } else if (tries++ < 20) setTimeout(go, 500);
+    })();
+  }
+  const viewCache = {};
+  async function viewCount(id) {
+    if (id in viewCache) return viewCache[id];
+    const ck = 'lop-views-' + id;
+    try { const c = JSON.parse(sessionStorage.getItem(ck) || 'null'); if (c && Date.now() - c.t < 600000) return (viewCache[id] = c.n); } catch (e) { /* ignore */ }
+    viewCache[id] = (async () => {
+      try {
+        const r = await fetch(`${GC}/counter/${encodeURIComponent('/sheet/' + id)}.json`);
+        if (!r.ok) return 0;
+        const n = parseInt(String((await r.json()).count || '0').replace(/[^0-9]/g, ''), 10) || 0;
+        try { sessionStorage.setItem(ck, JSON.stringify({ n, t: Date.now() })); } catch (e) { /* ignore */ }
+        return n;
+      } catch (e) { return 0; }
+    })();
+    return viewCache[id];
+  }
+  function fillViews(root) {
+    (root || document).querySelectorAll('[data-views]').forEach(async (el) => {
+      const n = await viewCount(el.dataset.views);
+      if (!el.isConnected) return;
+      if (n > 0) { el.textContent = `${n.toLocaleString()} ${n === 1 ? 'view' : 'views'}`; el.hidden = false; }
+    });
   }
 
   /* ---------- sharing ----------
