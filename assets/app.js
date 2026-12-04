@@ -16,6 +16,7 @@
   const PLAY_ICON = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>';
   const BELL_ICON = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
 
+  const SHARE_ICON = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
   const PEN_ICON = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
   const state = { topics: [], index: [], full: {}, subject: 'All', level: 'All', q: '', withKey: false, previewIds: [] };
   const app = document.getElementById('app');
@@ -172,6 +173,7 @@
     state.previewIds = ids;
     $('preview-title').textContent = title;
     $('preview-key').checked = state.withKey;
+    $('preview-share').hidden = ids.length !== 1; // a share link opens one sheet
     $('preview').hidden = false;
     document.body.style.overflow = 'hidden';
     // so the phone's Back button closes the preview instead of leaving the page
@@ -218,7 +220,7 @@
     return `<article class="card sheet-card s-${t.subject || 'All'}">
       <button type="button" class="thumb" data-preview="${esc(s.id)}" data-thumb="${esc(s.id)}" aria-label="Preview sheet ${s.number}, ${esc(s.title)}"><span class="thumb-lines" aria-hidden="true"><i></i><i style="width:70%"></i><i style="width:88%"></i><i style="width:60%"></i><i style="width:82%"></i></span></button>
       <div><div class="meta"><span>Sheet ${s.number}</span><span>${esc(s.level)}</span></div>${(() => { const sc = kidScores()[s.id]; return sc ? `<span class="done-badge ${pctOf(sc.best) >= 80 ? 'good' : pctOf(sc.best) >= 50 ? 'ok' : 'low'}">Done · best ${sc.best.r}/${sc.best.t}</span>` : ''; })()}<h3>${esc(s.title)}</h3><p>${esc(t.name)} · 1 page</p></div>
-      <div class="actions sheet-actions"><a class="btn btn-main btn-online" href="#do/${esc(s.id)}" aria-label="Do sheet ${s.number}, ${esc(s.title)}, online">${PEN_ICON}Do it online</a><button type="button" class="btn btn-soft" data-preview="${esc(s.id)}">Preview</button><button type="button" class="btn btn-print" data-print="${esc(s.id)}" aria-label="Print sheet ${s.number}, ${esc(s.title)}">${PRINT_ICON}Print</button></div>
+      <div class="actions sheet-actions"><a class="btn btn-main btn-online" href="#do/${esc(s.id)}" aria-label="Do sheet ${s.number}, ${esc(s.title)}, online">${PEN_ICON}Do it online</a><button type="button" class="btn btn-soft" data-preview="${esc(s.id)}">Preview</button><button type="button" class="btn btn-print" data-print="${esc(s.id)}" aria-label="Print sheet ${s.number}, ${esc(s.title)}">${PRINT_ICON}Print</button><button type="button" class="btn btn-soft btn-share" data-share="${esc(s.id)}" aria-label="Share sheet ${s.number}, ${esc(s.title)}">${SHARE_ICON}Share</button></div>
     </article>`;
   }
 
@@ -708,6 +710,7 @@
           <div class="ws-tag">${esc(t.subject)} · ${esc(t.name)} · Sheet ${ws.number} · ${esc(ws.level)}</div>
           <h1${langAttr(t.subject)}>${esc(ws.title)}</h1>
           <p class="ws-intro"${langAttr(t.subject)}>${esc(ws.intro)}</p>
+          <div class="ol-share"><button type="button" class="btn btn-soft btn-share" data-share="${esc(ws.id)}">${SHARE_ICON}Share this worksheet</button></div>
           <div class="ol-name" id="ol-who"></div>
         </header>
         <div id="ol-result" class="ol-result" hidden></div>
@@ -723,6 +726,7 @@
           <a class="btn btn-soft" href="#${esc(t.id)}">Back to ${esc(t.name)}</a>
           ${next ? `<a class="btn btn-main" href="#do/${esc(next.id)}">Next sheet: ${esc(next.title)}</a>` : ''}
           <button type="button" class="btn btn-print" data-print="${esc(ws.id)}">${PRINT_ICON}Print it</button>
+          <button type="button" class="btn btn-soft btn-share" data-share="${esc(ws.id)}">${SHARE_ICON}Share it</button>
         </div>
       </section>`;
 
@@ -835,6 +839,71 @@
     }));
     app.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => printSheets([b.dataset.print], state.withKey)));
   }
+
+  /* ---------- sharing ----------
+     Each worksheet has a Share button. The link opens the site with that sheet's preview on top
+     (?sheet=<id>, the same link the Pinterest pins use). ref=share makes GoatCounter list these
+     visits under "share", so the weekly report can count them. On phones the device's own share
+     menu opens (WhatsApp, Messages, email...); elsewhere a small panel offers WhatsApp, email and copy. */
+  function shareInfo(id) {
+    const s = state.index.find((x) => x.id === id);
+    if (!s) return null;
+    const t = topicById(s.topic) || {};
+    const url = SITE_ROOT + '?sheet=' + encodeURIComponent(id) + '&ref=share';
+    const title = `${s.title} · ${t.name || ''} worksheet`;
+    const text = `Free Grade 2 ${t.subject || ''} worksheet: "${s.title}" (${t.name || ''}). Print it or do it online, with a video lesson:`;
+    return { url, title, text };
+  }
+  function countShare(id, how) {
+    try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: `share/${how}/${id}`, title: 'Share: ' + id, event: true }); } catch (e) { /* counting is optional */ }
+  }
+  function closeShare() { const p = $('share-pop'); if (p) p.remove(); }
+  function sharePanel(id, info) {
+    closeShare();
+    const pop = document.createElement('div');
+    pop.id = 'share-pop'; pop.className = 'share-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Share this worksheet');
+    const wa = 'https://wa.me/?text=' + encodeURIComponent(info.text + ' ' + info.url);
+    const mail = 'mailto:?subject=' + encodeURIComponent(info.title) + '&body=' + encodeURIComponent(info.text + '\n\n' + info.url);
+    pop.innerHTML = `<div class="share-box">
+        <strong>Share this worksheet</strong>
+        <p>${esc(info.title)}</p>
+        <a class="btn btn-main share-wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn btn-soft" href="${esc(mail)}" data-how="email">Email</a>
+        <div class="share-copy"><input readonly value="${esc(info.url)}" aria-label="Link to this worksheet"><button type="button" class="btn btn-soft" id="share-copy">Copy link</button></div>
+        <button type="button" class="btn btn-ghost" id="share-close">Close</button>
+      </div>`;
+    document.body.append(pop);
+    pop.addEventListener('click', (e) => { if (e.target === pop) closeShare(); });
+    pop.querySelector('.share-wa').addEventListener('click', () => { countShare(id, 'whatsapp'); setTimeout(closeShare, 300); });
+    pop.querySelector('[data-how="email"]').addEventListener('click', () => countShare(id, 'email'));
+    $('share-close').addEventListener('click', closeShare);
+    $('share-copy').addEventListener('click', async (e) => {
+      const b = e.currentTarget, inp = pop.querySelector('input');
+      try { await navigator.clipboard.writeText(info.url); b.textContent = 'Copied!'; }
+      catch (err) { inp.select(); b.textContent = 'Press Ctrl+C'; }
+      countShare(id, 'copy');
+    });
+    $('share-close').focus();
+  }
+  async function shareSheet(id) {
+    const info = shareInfo(id);
+    if (!info) return;
+    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (navigator.share && touch) {
+      try { await navigator.share({ title: info.title, text: info.text, url: info.url }); countShare(id, 'device'); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; } // closed the menu: nothing else to do
+    }
+    sharePanel(id, info);
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeShare(); });
+  // one listener for every Share button, wherever the page draws it
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-share]');
+    if (!b) return;
+    e.preventDefault();
+    shareSheet(b.dataset.share === '__preview' ? state.previewIds[0] : b.dataset.share);
+  });
+  const SITE_ROOT = new URL('./', location.href.split('#')[0].split('?')[0]).href;
 
   /* ---------- install as an app ---------- */
   const SITE = new URL('./', location.href.split('#')[0].split('?')[0]).href; // whatever address the site is served from
@@ -952,7 +1021,10 @@
     try { id = new URLSearchParams(location.search).get('sheet'); } catch (e) { id = null; }
     const s = id && state.index.find((x) => x.id === id);
     if (!s) return false;
-    history.replaceState(null, '', location.pathname + '#' + s.topic);
+    let ref = null;
+    try { ref = new URLSearchParams(location.search).get('ref'); } catch (e) { ref = null; }
+    // keep ?ref= so the visitor counter still sees where the visit came from (it may count after this runs)
+    history.replaceState(null, '', location.pathname + (ref ? '?ref=' + encodeURIComponent(ref) : '') + '#' + s.topic);
     render();
     openPreview([s.id], `Sheet ${s.number} · ${s.title}`).catch(() => { /* topic page is still shown */ });
     return true;
