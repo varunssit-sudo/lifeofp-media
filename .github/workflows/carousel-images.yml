@@ -1,0 +1,35 @@
+name: Carousel images
+# Every night, turns any new worksheet pins from the Life of P Worksheets site into
+# Instagram-ready 4:5 images in carousel/. The social posting job in lifeofp-videos links to them.
+on:
+  schedule:
+    - cron: "15 21 * * *" # 01:15 Dubai, after the nightly worksheet agent
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: carousel-images
+  cancel-in-progress: false
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the worksheet pins
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/varunssit-sudo/lifeofp-worksheets /tmp/ws
+          git -C /tmp/ws sparse-checkout set pins
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Make the 4:5 images
+        run: |
+          pip install -q pillow
+          python tools/make_images.py /tmp/ws/pins carousel
+      - name: Save them
+        run: |
+          git config user.name "lifeofp-media"; git config user.email "actions@users.noreply.github.com"
+          git add carousel
+          git commit -q -m "New carousel images" || { echo "Nothing new"; exit 0; }
+          for n in 1 2 3; do git push -q && break; git pull -q --rebase; sleep 5; done
