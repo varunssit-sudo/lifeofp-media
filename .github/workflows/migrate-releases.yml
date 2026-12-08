@@ -1,0 +1,18 @@
+# One-off: copies every release (finished videos, thumbnails, reels) from the old repos into this one.
+# Needs the secret MIGRATION_READ_TOKEN here: a fine-grained token with read access to Contents of the old repos.
+# Runs only when started by hand (Actions → Migrate releases → Run workflow); safe to run again.
+name: Migrate releases
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: tools}
+      - run: python tools/copy_releases.py
+        env:
+          MIGRATION_READ_TOKEN: ${{ secrets.MIGRATION_READ_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
