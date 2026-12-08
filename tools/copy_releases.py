@@ -3,7 +3,7 @@ Runs on GitHub (Actions → Migrate releases). Safe to re-run: releases already 
 import json, os, sys, urllib.request, urllib.parse
 DST = os.environ["GITHUB_REPOSITORY"]
 SRC_TOKEN, DST_TOKEN = os.environ["MIGRATION_READ_TOKEN"], os.environ["GITHUB_TOKEN"]
-SOURCES = {"lifeofp-videos": "lop", "curiousminds-puzzles.": "cm", "lifeofp-media": "media", "lifeofp-worksheets": "ws"}
+SOURCES = {"lifeofp-videos": "lop", "curiousminds-puzzles.": "cm"}
 
 def call(url, token, method="GET", data=None, ctype="application/json", accept="application/vnd.github+json", raw=False):
     req = urllib.request.Request(url, data=data, method=method, headers={"Authorization": f"Bearer {token}", "Accept": accept, "Content-Type": ctype})
