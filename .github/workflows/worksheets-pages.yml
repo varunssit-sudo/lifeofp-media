@@ -1,0 +1,38 @@
+name: Life of P worksheets site (GitHub Pages)
+
+# Publishes life-of-p/worksheets-site/ (the Life of P worksheets website, moved here from lifeofp-worksheets)
+# to GitHub Pages. Settings > Pages > Source must be "GitHub Actions"; the custom domain lifeofpworksheets.com is
+# set there too (the CNAME file in the folder is kept for reference).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "life-of-p/worksheets-site/**"
+      - ".github/workflows/worksheets-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: life-of-p/worksheets-site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: life-of-p/worksheets-site
+      - id: deployment
+        uses: actions/deploy-pages@v4
