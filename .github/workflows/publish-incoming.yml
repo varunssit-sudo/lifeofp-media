@@ -1,0 +1,30 @@
+name: Publish incoming files as a release
+
+# Makes (or adds to) a release in this repo from files pushed to a side branch, then deletes that branch so the
+# files never stay in git history. Used for media that only exists where the migration token cannot read it
+# (e.g. a draft release in the old Curious Minds repo).
+on:
+  workflow_dispatch:
+    inputs:
+      tag: {description: "Release tag to create or add to (e.g. cm-CM-L1-010)", required: true}
+      branch: {description: "Side branch holding the files in incoming/", required: true}
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ inputs.branch }}"}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          set -e
+          ls -l incoming
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target main --latest=false --title "$TAG" --notes "Published from incoming files."
+          gh release upload "$TAG" incoming/* -R "$GITHUB_REPOSITORY" --clobber
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"'
+          [ "$BRANCH" != "main" ] && git push origin --delete "$BRANCH"
