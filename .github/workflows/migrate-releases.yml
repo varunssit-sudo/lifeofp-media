@@ -1,8 +1,13 @@
-# One-off: copies every release (finished videos, thumbnails, reels) from the old repos into this one.
-# Needs the secret MIGRATION_READ_TOKEN here: a fine-grained token with read access to Contents of the old repos.
+# Copies releases (finished videos, thumbnails, reels) from the old repos into this one; re-runs copy only new or
+# changed files. Public sources need nothing; the private lifeofp-videos needs the secret MIGRATION_READ_TOKEN here
+# (fine-grained token, read access to Contents of lifeofp-videos).
 # Runs only when started by hand (Actions → Migrate releases → Run workflow); safe to run again.
 name: Migrate releases
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      sources: {description: "repo=prefix pairs, blank = lifeofp-videos=lop curiousminds-puzzles.=cm", required: false}
+      only_tags: {description: "Only these source tags (space separated), blank = all", required: false}
 permissions:
   contents: write
 jobs:
@@ -16,3 +21,5 @@ jobs:
         env:
           MIGRATION_READ_TOKEN: ${{ secrets.MIGRATION_READ_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCES: ${{ inputs.sources }}
+          ONLY_TAGS: ${{ inputs.only_tags }}
