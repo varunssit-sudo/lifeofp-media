@@ -11,7 +11,7 @@ No keys or tokens are ever stored here.
 | `life-of-p/reels/` | Finished Life of P Shorts/reels |
 | `curious-minds/` | Finished puzzle reels and posters |
 | `flow-and-formula/` | Finished Flow & Formula reels |
-| `numbers-in-motion/` | Finished data-race reels (once the channel starts) |
+| `rankrush/` | RankRush finished files (reels themselves are release assets) |
 | Releases | Finished videos and thumbnails, tagged by brand: `lop-…` Life of P, `cm-…` Curious Minds, `ff-…` Flow & Formula |
 
 ## Switchover checklist
